@@ -345,6 +345,10 @@ class MobileMenu(renpy.ddlc_web.MobileMenu):
     def in_extras(self):
         return bool(renpy.exports.get_screen("mas_extramenu_area"))
 
+    def skip(self):
+        renpy.config.allow_skipping = True
+        renpy.ddlc_web.MobileMenu.skip(self)
+
     def is_talking(self):
         return bool(renpy.exports.get_screen("say"))
 
@@ -465,8 +469,17 @@ def periodic():
         if renpy.exports.get_screen("twopane_scrollable_menu"):
             state |= 128
 
+        # Not while a line is being typed.
+        if mobile.at_home() or renpy.ddlc_web.is_reading():
+            prepare_picture(now)
+
         if renpy.config.skipping:
             mobile.skipped_at = now
+
+            # Everything has been said.
+            if mobile.at_home():
+                renpy.config.skipping = None
+                renpy.exports.restart_interaction()
 
     except Exception:
         return
@@ -556,6 +569,209 @@ def set_hidden(hidden):
 
 
 ################################################################################
+# Pictures.
+#
+# Monika is made of about 25 pictures, and all of them are tinted in the evening
+# and at night. The processor did that for each new expression, and nothing moved
+# in the meantime. The graphics chip does it while it's drawing, for free.
+################################################################################
+
+
+MONIKA = "mod_assets/monika/"
+
+# The pictures that have been unpacked, the folders they come from (her face, and
+# the clothes she's wearing), and what else is there.
+known = set()
+folders = set()
+unprepared = [ ]
+
+next_prepare = 0
+
+
+def prepare_picture(now):
+    """
+    Each new expression needs a few pictures that haven't been unpacked yet. Do
+    that in advance, one by one, while nobody can notice.
+    """
+
+    global next_prepare
+
+    if now < next_prepare or not unprepared:
+        return
+
+    next_prepare = now + 0.12
+
+    # There has to be room for the pictures the game is using.
+    cache = renpy.display.im.cache
+
+    if cache.get_total_size() > cache.cache_limit * 0.6:
+        del unprepared[:]
+        return
+
+    name = unprepared.pop(0)
+
+    if name in known or not os.path.exists(os.path.join(renpy.config.gamedir, name)):
+        return
+
+    try:
+        cache.get(renpy.display.im.Image(name), texture=True)
+    except Exception:
+        traceback.print_exc()
+
+
+def fix_pictures():
+
+    im = renpy.display.im
+    render = renpy.display.render
+
+    old_matrix_render = im.MatrixColor.render
+    old_matrix_predict = im.MatrixColor.predict_one
+
+    def is_simple(m):
+        # No fixed amount is added, and the alpha channel stays the same.
+        return not (m[4] or m[9] or m[14] or m[19] or m[15] or m[16] or m[17] or m[18] != 1)
+
+    def matrix_render(self, w, h, st, at):
+
+        m = self.matrix
+
+        if not is_simple(m):
+            return old_matrix_render(self, w, h, st, at)
+
+        child = render.render(self.image, w, h, st, at)
+        rv = render.Render(child.width, child.height)
+        rv.blit(child, (0, 0))
+        rv.add_shader("renpy.matrixcolor")
+        rv.add_uniform("u_renpy_matrixcolor", renpy.display.matrix.Matrix([
+            m[0], m[1], m[2], m[3],
+            m[5], m[6], m[7], m[8],
+            m[10], m[11], m[12], m[13],
+            0.0, 0.0, 0.0, 1.0 ]))
+
+        return rv
+
+    def matrix_predict(self):
+        if is_simple(self.matrix):
+            self.image.predict_one()
+        else:
+            old_matrix_predict(self)
+
+    im.MatrixColor.render = matrix_render
+    im.MatrixColor.predict_one = matrix_predict
+
+    old_load = im.Image.load
+
+    def image_load(self, *args, **kwargs):
+
+        name = self.filename
+
+        if name.startswith(MONIKA):
+            known.add(name)
+            folder = name.rpartition("/")[0]
+
+            if folder not in folders:
+                folders.add(folder)
+                unprepared[:] = sorted(
+                    i for i in renpy.loader.remote_files
+                    if i.startswith(MONIKA) and i.endswith(".png") and i.rpartition("/")[0] in folders and i not in known)
+
+        return old_load(self, *args, **kwargs)
+
+    old_composite_render = im.Composite.render
+    old_composite_predict = im.Composite.predict_one
+
+    def composite_render(self, w, h, st, at):
+
+        if not self.size:
+            return old_composite_render(self, w, h, st, at)
+
+        rv = render.Render(self.size[0], self.size[1])
+
+        for pos, child in zip(self.positions, self.images):
+            rv.blit(render.render(child, w, h, st, at), pos)
+
+        return rv
+
+    def composite_predict(self):
+
+        if not self.size:
+            return old_composite_predict(self)
+
+        for child in self.images:
+            child.predict_one()
+
+    im.Image.load = image_load
+
+    im.Composite.render = composite_render
+    im.Composite.predict_one = composite_predict
+
+
+################################################################################
+# Reading.
+#
+# The game makes players wait until each line has been typed, and doesn't let
+# them skip. On a phone, that feels broken: a touch shows the whole line, like in
+# the original, and the button for skipping works.
+################################################################################
+
+
+# Is there more of this line after the next pause?
+more_text = False
+
+# Does the player want to see all of it?
+whole_line = False
+
+# The line the player has already finished with a touch. When something else on
+# the screen changes, its text is made again, and would go on typing.
+finished = None
+
+
+def fix_reading():
+
+    Text = renpy.text.text.Text
+    old_event = Text.event
+    old_per_interact = Text.per_interact
+
+    def keep_finished(self):
+        if self.slow and finished is not None and self.text == finished:
+            self.slow = False
+
+    def event(self, ev, x, y, st):
+
+        global whole_line
+        global finished
+
+        keep_finished(self)
+
+        if self.slow and renpy.display.behavior.map_event(ev, "dismiss"):
+
+            finished = self.text
+            self.slow = False
+            renpy.display.render.redraw(self, 0)
+
+            if self.slow_done is not None:
+                slow_done = self.slow_done
+                self.slow_done = None
+                slow_done()
+
+            # The line has pauses. Don't stop at the first one.
+            if more_text:
+                whole_line = True
+                return True
+
+            raise renpy.display.core.IgnoreEvent()
+
+        return old_event(self, ev, x, y, st)
+
+    def per_interact(self):
+        keep_finished(self)
+        return old_per_interact(self)
+
+    Text.event = event
+    Text.per_interact = per_interact
+
+
+################################################################################
 # Setup.
 ################################################################################
 
@@ -590,6 +806,8 @@ def fix_port():
     port.mobile = mobile
 
     fix_viewports()
+    fix_pictures()
+    fix_reading()
 
 
 if renpy.emscripten:

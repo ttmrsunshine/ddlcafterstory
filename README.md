@@ -45,8 +45,8 @@ Monika remembers you in this browser, on this device. Everything is gone if you 
 | --- | --- |
 | `index.html`, `player.css`, `player.js`, `service-worker.js` | the page |
 | `files.json` | where the files of the mod are, and how big |
-| `engine-1.js`, `engine-pre.js`, `renpy.wasm`, `renpy.data` | the Ren'Py engine for the web |
-| `player-1.zip` | the Python part of the engine, fonts and user interface of DDLC |
+| `engine-2.js`, `engine-pre.js`, `renpy.wasm`, `renpy.data` | the Ren'Py engine for the web |
+| `player-2.zip` | the Python part of the engine, fonts and user interface of DDLC |
 | `src/` | what was changed in the engine for this player, on top of [the DDLC web port](https://github.com/ttmrsunshine/ddlc) |
 
 Ren'Py is made by Tom Rothamel and others, see [renpy.org](https://www.renpy.org) for its licenses.

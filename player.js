@@ -13,8 +13,8 @@
 
     // The page, and the files of the engine it belongs to. The same numbers are in
     // service-worker.js and index.html.
-    const VERSION = '1';
-    const BUILD = '1';
+    const VERSION = '2';
+    const BUILD = '2';
     const ENGINE = 'engine-' + BUILD + '.js';
     const GAME_ZIP = 'player-' + BUILD + '.zip';
     window.ddlcGameZip = GAME_ZIP;

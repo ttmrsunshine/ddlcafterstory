@@ -9,8 +9,8 @@
  * under the same name, so they are only downloaded once.
  */
 
-const VERSION = '1';
-const BUILD = '1'; // The number in the names of the engine and its archive.
+const VERSION = '2';
+const BUILD = '2'; // The number in the names of the engine and its archive.
 
 const SHELL = 'after-story-shell-' + VERSION;
 const ASSETS = 'after-story-engine';
