@@ -1,8 +1,7 @@
 {
-    "id": "./",
-    "name": "Monika After Story (web player)",
-    "short_name": "After Story",
-    "description": "Unofficial web player for Monika After Story, a fan-made mod for Doki Doki Literature Club! by Team Salvato.",
+    "name": "Doki Doki Literature Club! (fan-made web port)",
+    "short_name": "DDLC Archive",
+    "description": "Unofficial, fan-made web port. Doki Doki Literature Club! belongs to Team Salvato.",
     "lang": "en-US",
     "start_url": "./index.html",
     "scope": "./",

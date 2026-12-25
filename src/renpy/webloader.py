@@ -54,22 +54,6 @@ if renpy.emscripten:
     xhrs: {},
 
     dl_new: function(path) {
-        // The player knows where the files are, and keeps them.
-        if (window.ddlcFile) {
-            var job = { readyState: 1, status: 0, statusText: "" };
-            window.ddlcFile(path).then(function (data) {
-                FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
-                try { FS.unlink(path); } catch(error) {}
-                FS.writeFile(path, data, {canOwn:true});
-                job.status = 200;
-            }).catch(function (e) {
-                console.log("Download error", path, e);
-                job.statusText = String(e);
-            }).then(function () { job.readyState = 4; });
-            RenPyWeb.xhrs[RenPyWeb.xhr_id] = job;
-            return RenPyWeb.xhr_id++;
-        }
-
         var xhr = new XMLHttpRequest();
         xhr.responseType = 'arraybuffer';
         xhr.onerror = function() {

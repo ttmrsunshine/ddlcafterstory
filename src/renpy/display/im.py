@@ -823,10 +823,6 @@ class Image(ImageBase):
                 # Web port: only drawn, not shown, unless there's no internet
                 # connection. See "Pictures" in renpy/webloader.py.
                 renpy.webloader.stand_ins[self.filename] = e.relpath
-
-                if not os.path.exists(os.path.join('_placeholders', e.relpath)):
-                    return renpy.display.pgrender.surface(tuple(e.size), True)
-
                 filelike = open(os.path.join('_placeholders', e.relpath), 'rb')
                 filename = 'use_png_format.png'
                 force_size = e.size

@@ -571,7 +571,6 @@ def import_all():
     import renpy.test.testexecution
 
     import renpy.ddlc_web
-    import renpy.mas_web
     import renpy.main
 
     global six

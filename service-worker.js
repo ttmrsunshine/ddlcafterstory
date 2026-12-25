@@ -1,6 +1,5 @@
 /*
- * Web player for Monika After Story: keeps the player on the device. (The files
- * of the game are kept by player.js.)
+ * DDLC web port: keeps the game on the device.
  *
  * Everything comes from the device first, so the game starts and works without
  * internet. A new version of the page has a new version of this file, and that
@@ -9,20 +8,22 @@
  * under the same name, so they are only downloaded once.
  */
 
-const VERSION = '2';
-const BUILD = '2'; // The number in the names of the engine and its archive.
+const VERSION = '18';
+const BUILD = '12'; // The number in the names of the engine and its archive.
 
-const SHELL = 'after-story-shell-' + VERSION;
-const ASSETS = 'after-story-engine';
+const SHELL = 'archddlc-shell-' + VERSION;
+// The name is older than this version. It stays the same, so that nobody has
+// to download the pictures and the music again.
+const ASSETS = 'archddlc-web';
 
 const PAGE_FILES = [
-    'index.html', 'player.js', 'player.css', 'engine-pre.js', 'manifest.json', 'files.json',
+    'index.html', 'port.js', 'port.css', 'renpy-pre.js', 'manifest.json', 'pwa_catalog.json',
 ];
 
 // What the current version uses. Everything else at the top level is a
 // leftover of an older one.
 const ENGINE_FILES = [
-    'engine-' + BUILD + '.js', 'player-' + BUILD + '.zip', 'renpy.wasm', 'renpy.data',
+    'renpy-' + BUILD + '.js', 'game-' + BUILD + '.zip', 'renpy.wasm', 'renpy.data',
 ];
 
 const ROOT = new URL('./', self.location.href).pathname;
@@ -30,11 +31,16 @@ const ROOT = new URL('./', self.location.href).pathname;
 // This is in a shell when all of its files are there.
 const COMPLETE = ROOT + 'complete';
 
+const HOME_ICONS = ['afterstory/icons/icon-192.png', 'encore/icons/icon-192.png', 'fallenangel/icons/icon-192.png'];
+
 /** The path of a file inside the site, or null if it's something else. */
 function local(url) {
     const u = new URL(url);
     if (u.origin !== self.location.origin || !u.pathname.startsWith(ROOT)) return null;
-    return decodeURIComponent(u.pathname.slice(ROOT.length));
+    const path = decodeURIComponent(u.pathname.slice(ROOT.length));
+    // The mods keep their files by themselves. Only their icons on Home are ours.
+    if (/^(afterstory|encore|fallenangel)\//.test(path) && !HOME_ICONS.includes(path)) return null;
+    return path;
 }
 
 self.addEventListener('install', (e) => {
@@ -45,8 +51,8 @@ self.addEventListener('install', (e) => {
         // Right after a release, some of them can still be the old ones. The
         // browser tries again later then.
         const page = await (await cache.match(ROOT + 'index.html')).text();
-        const port = await (await cache.match(ROOT + 'player.js')).text();
-        if (!page.includes('player.js?v=' + VERSION) || !port.includes("VERSION = '" + VERSION + "'")) {
+        const port = await (await cache.match(ROOT + 'port.js')).text();
+        if (!page.includes('port.js?v=' + VERSION) || !port.includes("VERSION = '" + VERSION + "'")) {
             await caches.delete(SHELL);
             throw new Error('Version ' + VERSION + ' is not completely online yet.');
         }
@@ -59,7 +65,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
     e.waitUntil((async () => {
         // The others belong to other pages of this site.
-        for (const name of (await caches.keys()).filter((n) => n.startsWith('after-story-') && n !== 'after-story-files')) {
+        for (const name of (await caches.keys()).filter((n) => n.startsWith('archddlc-'))) {
             if (name !== SHELL && name !== ASSETS) await caches.delete(name);
         }
 
@@ -76,8 +82,8 @@ self.addEventListener('activate', (e) => {
 // A page asks for its own version of its files. A new page gets the newest one
 // that's complete, even while an old service worker is still in charge.
 async function shell(version) {
-    const names = (await caches.keys()).filter((name) => name.startsWith('after-story-shell-'));
-    if (version && names.includes('after-story-shell-' + version)) return caches.open('after-story-shell-' + version);
+    const names = (await caches.keys()).filter((name) => name.startsWith('archddlc-shell-'));
+    if (version && names.includes('archddlc-shell-' + version)) return caches.open('archddlc-shell-' + version);
 
     const number = (name) => Number(name.split('-').pop());
     for (const name of names.sort((a, b) => number(b) - number(a))) {
